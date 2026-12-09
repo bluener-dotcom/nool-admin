@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>المخزون — لوحة تحكم نُول</title>
+<link rel="icon" href="https://bluener-dotcom.github.io/nool-store/assets/img/favicon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=El+Messiri:wght@500;600;700&family=IBM+Plex+Sans+Arabic:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/app.css">
+</head>
+<body>
+<script src="assets/js/data.js"></script>
+<script src="assets/js/app.js"></script>
+<script>
+(function () {
+  const N = window.NOOL, A = window.ADMIN;
+  if (!A.guard()) return;
+  A.shell('inventory', 'المخزون', 'ما هو متاح الآن، وما يحتاج طلبًا من المحلة');
+
+  const page = document.getElementById('page');
+  const canStock = A.can('edit-stock');
+
+  function render() {
+    const list = A.products().slice().sort(function (a, b) { return a.stock - b.stock; });
+    const totalUnits = list.reduce(function (a, p) { return a + p.stock; }, 0);
+    const out = list.filter(function (p) { return p.stock === 0; }).length;
+    const lowCount = list.filter(function (p) { return p.stock > 0 && p.stock <= 10; }).length;
+    const value = list.reduce(function (a, p) { return a + p.stock * p.cost; }, 0);
+    const maxStock = Math.max.apply(null, list.map(function (p) { return p.stock; }).concat([1]));
+
+    page.innerHTML =
+      '<div class="grid grid--kpi" style="margin-bottom:16px">' +
+        '<div class="card kpi"><div class="kpi__label">إجمالي القطع</div><div class="kpi__value num">' + N.num(totalUnits) + '</div><div class="kpi__delta muted">في 13 منتجًا</div></div>' +
+        '<div class="card kpi"><div class="kpi__label">تحت حد الطلب</div><div class="kpi__value num" style="color:var(--warn)">' + N.num(lowCount) + '</div><div class="kpi__delta muted">١٠ قطع أو أقل</div></div>' +
+        '<div class="card kpi"><div class="kpi__label">نفدت الكمية</div><div class="kpi__value num" style="color:var(--danger)">' + N.num(out) + '</div><div class="kpi__delta muted">تحتاج توريدًا فوريًا</div></div>' +
+        '<div class="card kpi"><div class="kpi__label">قيمة المخزون بالتكلفة</div><div class="kpi__value num">' + N.money(value) + '</div><div class="kpi__delta muted">تقديري على سعر الشراء</div></div>' +
+      '</div>' +
+
+      '<div class="card"><div class="card__head"><h3>أرصدة المخزون</h3>' +
+        (canStock ? '<span class="badge badge--ok" style="margin-inline-start:auto">يمكنك تعديل الكميات</span>' : '<span class="badge badge--role" style="margin-inline-start:auto">عرض فقط</span>') +
+        '</div><div class="card__body" style="padding:0"><div class="table-wrap">' +
+        '<table class="tbl"><thead><tr><th>المنتج</th><th style="width:34%">المستوى</th><th>المتاح</th><th>الحد الأدنى</th><th>الحالة</th>' + (canStock ? '<th></th>' : '') + '</tr></thead><tbody>' +
+        list.map(function (p) {
+          const cls = p.stock <= 5 ? 'low' : (p.stock <= 10 ? 'mid' : 'ok');
+          const txt = p.stock === 0 ? 'نفد' : (p.stock <= 5 ? 'نفاد قريب' : (p.stock <= 10 ? 'منخفض' : 'متوفر'));
+          return '<tr>' +
+            '<td><div class="cell-prod"><img class="thumb" src="' + N.IMG + p.img + '" alt=""><div><b>' + p.name + '</b><span>' + p.sku + '</span></div></div></td>' +
+            '<td><div class="bar-track" style="height:8px"><div class="bar-fill" style="width:' + Math.max(3, (p.stock / maxStock) * 100).toFixed(0) + '%;background:' +
+              (p.stock <= 5 ? '#B03A2E' : (p.stock <= 10 ? '#B4772A' : '#55654F')) + '"></div></div></td>' +
+            '<td class="num">' + N.num(p.stock) + '</td>' +
+            '<td class="num muted">10</td>' +
+            '<td><span class="badge badge--' + cls + '">' + txt + '</span></td>' +
+            (canStock ? '<td><button class="btn btn--ghost btn--sm" data-restock="' + p.id + '">توريد +10</button></td>' : '') +
+          '</tr>';
+        }).join('') +
+        '</tbody></table></div></div></div>' +
+
+      '<p class="tiny muted" style="margin-top:14px">أرقام المخزون محفوظة في متصفحك ضمن هذه النسخة التجريبية، وتبقى بعد إعادة التحميل.</p>';
+
+    page.querySelectorAll('[data-restock]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        const p = A.product(b.dataset.restock);
+        A.updateProduct(p.id, { stock: p.stock + 10 });
+        A.toast('تم توريد ١٠ قطع من ' + p.name);
+        render();
+      });
+    });
+  }
+
+  render();
+})();
+</script>
+</body>
+</html>
