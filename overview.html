@@ -61,10 +61,10 @@
       '</div>' +
 
       '<div class="grid grid--2" style="margin-bottom:16px">' +
-        '<div class="card"><div class="card__head"><h3>الإيراد اليومي — آخر ١٤ يومًا</h3>' +
-          '<span class="badge badge--ok" style="margin-inline-start:auto">' + (showMoney ? N.money(m.days.reduce((a, d) => a + d.value, 0)) : '') + '</span></div>' +
+        '<div class="card"><div class="card__head"><h3>' + (showMoney ? 'الإيراد اليومي' : 'الطلبات اليومية') + ' — آخر ١٤ يومًا</h3>' +
+          (showMoney ? '<span class="badge badge--ok" style="margin-inline-start:auto">' + N.money(m.days.reduce((a, d) => a + d.value, 0)) + '</span>' : '') + '</div>' +
           '<div class="card__body"><div id="areaChart"></div>' +
-          '<div class="legend"><span><i style="background:#3D4A3A"></i>إجمالي الطلبات المسجّلة</span>' +
+          '<div class="legend"><span><i style="background:#3D4A3A"></i>' + (showMoney ? 'إجمالي الطلبات المسجّلة' : 'عدد الطلبات') + '</span>' +
           '<span class="muted">اليوم: ' + N.num(todayCount) + ' طلب</span></div></div></div>' +
 
         '<div class="card"><div class="card__head"><h3>الطلبات حسب الحالة</h3></div>' +
@@ -79,7 +79,7 @@
       '</div>' +
 
       '<div class="grid grid--2" style="margin-bottom:16px">' +
-        '<div class="card"><div class="card__head"><h3>أحدث الطلبات</h3>' +
+        (A.can('orders') ? '<div class="card"><div class="card__head"><h3>أحدث الطلبات</h3>' +
           '<a class="btn btn--ghost btn--sm" href="orders.html" style="margin-inline-start:auto">كل الطلبات</a></div>' +
           '<div class="card__body" style="padding:0">' +
             '<div class="table-wrap"><table class="tbl"><thead><tr>' +
@@ -101,7 +101,7 @@
                       : '<a class="small" href="order.html?id=' + encodeURIComponent(o.id) + '" style="color:var(--olive)">تفاصيل</a>') +
                   '</td></tr>';
               }).join('') +
-            '</tbody></table></div></div></div>' +
+            '</tbody></table></div></div></div>' : '') +
 
         '<div class="card"><div class="card__head"><h3>الأكثر بيعًا</h3></div><div class="card__body" id="best"></div></div>' +
       '</div>' +
@@ -130,7 +130,7 @@
       '</div>';
 
     // الرسوم
-    A.areaChart(document.getElementById('areaChart'), m.days);
+    A.areaChart(document.getElementById('areaChart'), showMoney ? m.days : m.days.map(function (d) { return { date: d.date, value: d.count }; }));
     A.donut(document.getElementById('donut'), Object.keys(A.STATUS).map(function (k) {
       return { label: A.STATUS[k].ar, value: m.byStatus[k], color: statusColors[k] };
     }));
