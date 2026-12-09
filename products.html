@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>المنتجات — لوحة تحكم نُول</title>
+<link rel="icon" href="https://bluener-dotcom.github.io/nool-store/assets/img/favicon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=El+Messiri:wght@500;600;700&family=IBM+Plex+Sans+Arabic:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/app.css">
+</head>
+<body>
+<script src="assets/js/data.js"></script>
+<script src="assets/js/app.js"></script>
+<script>
+(function () {
+  const N = window.NOOL, A = window.ADMIN;
+  if (!A.guard()) return;
+  A.shell('products', 'المنتجات', 'كتالوج المتجر — الأسعار والمخزون قابلان للتعديل');
+
+  const CATS = { bedroom: 'غرف النوم', bath: 'الحمام', table: 'السفرة والمطبخ', kids: 'الأطفال' };
+  const page = document.getElementById('page');
+  let q = '', cat = 'all';
+  const canPrice = A.can('edit-price');
+  const canStock = A.can('edit-stock');
+  const canAny = canPrice || canStock;
+
+  function render() {
+    const list = A.products().filter(function (p) {
+      if (cat !== 'all' && p.cat !== cat) return false;
+      if (!q) return true;
+      const n = q.trim().toLowerCase();
+      return (p.name + ' ' + p.sku + ' ' + p.id).toLowerCase().indexOf(n) !== -1;
+    });
+
+    page.innerHTML =
+      '<div class="toolbar">' +
+        '<label class="search" style="min-width:240px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/></svg>' +
+          '<input id="q" type="search" placeholder="ابحث بالاسم أو الكود" value="' + q.replace(/"/g, '&quot;') + '"></label>' +
+        '<select class="select" id="cat">' +
+          '<option value="all">كل الأقسام</option>' +
+          Object.keys(CATS).map(function (k) { return '<option value="' + k + '"' + (cat === k ? ' selected' : '') + '>' + CATS[k] + '</option>'; }).join('') +
+        '</select>' +
+        '<div class="toolbar__spacer"></div>' +
+        '<span class="small muted">' + N.num(list.length) + ' منتجًا</span>' +
+        (!canAny ? '<span class="badge badge--role">صلاحيتك للعرض فقط</span>' : '') +
+      '</div>' +
+
+      '<div class="card"><div class="card__body" style="padding:0"><div class="table-wrap">' +
+        '<table class="tbl"><thead><tr>' +
+          '<th>المنتج</th><th>القسم</th><th>الخيارات</th><th>السعر</th><th>المخزون</th><th>الحالة</th><th></th>' +
+        '</tr></thead><tbody>' +
+        list.map(function (p) {
+          const lowCls = p.stock <= 5 ? 'low' : (p.stock <= 10 ? 'mid' : 'ok');
+          const lowTxt = p.stock <= 5 ? 'نفاد قريب' : (p.stock <= 10 ? 'منخفض' : 'متوفر');
+          return '<tr>' +
+            '<td><div class="cell-prod"><img class="thumb" src="' + N.IMG + p.img + '" alt=""><div><b>' + p.name + '</b>' +
+              '<span>' + p.sku + (p.edited ? ' · معدّل' : '') + '</span></div></div></td>' +
+            '<td>' + CATS[p.cat] + '</td>' +
+            '<td class="small muted">' + p.variants.length + ' خيار</td>' +
+            '<td class="num nowrap">' + N.money(p.price) + '</td>' +
+            '<td class="num">' + N.num(p.stock) + '</td>' +
+            '<td><span class="badge badge--' + lowCls + '">' + lowTxt + '</span></td>' +
+            '<td class="nowrap">' + (canAny ? '<button class="btn btn--ghost btn--sm" data-edit="' + p.id + '">تعديل</button>' : '') + '</td>' +
+          '</tr>';
+        }).join('') +
+        '</tbody></table></div>' +
+        (list.length ? '' : '<div class="empty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 7h16v13H4V7Z"/><path d="M8 3h8v4H8z"/></svg><b>لا منتجات مطابقة</b><p>جرّب قسمًا آخر أو امسح البحث.</p></div>') +
+      '</div></div>' +
+
+      // نافذة التعديل
+      '<div class="modal-back" id="modal">' +
+        '<div class="modal" role="dialog" aria-modal="true" aria-labelledby="mTitle">' +
+          '<h3 id="mTitle">تعديل منتج</h3>' +
+          '<p id="mSub"></p>' +
+          '<div class="field"><label for="mName">اسم المنتج</label><input class="input" id="mName"></div>' +
+          '<div class="grid grid--2e" style="gap:12px">' +
+            '<div class="field"><label for="mPrice">السعر (ج.م)</label><input class="input num" id="mPrice" type="number" min="0" step="10"' + (canPrice ? '' : ' disabled') + '></div>' +
+            '<div class="field"><label for="mStock">الكمية في المخزون</label><input class="input num" id="mStock" type="number" min="0" step="1"' + (canStock ? '' : ' disabled') + '></div>' +
+          '</div>' +
+          '<div class="err-msg" id="mErr">أدخل قيمة صحيحة أكبر من صفر.</div>' +
+          '<div class="modal__foot">' +
+            '<button class="btn btn--ghost" type="button" id="mCancel">إلغاء</button>' +
+            '<button class="btn btn--primary" type="button" id="mSave">حفظ التعديل</button>' +
+          '</div>' +
+        '</div>' +
+      '</div>';
+
+    const qi = document.getElementById('q');
+    let t;
+    qi.addEventListener('input', function () { clearTimeout(t); t = setTimeout(function () { q = qi.value; render(); }, 200); });
+    document.getElementById('cat').addEventListener('change', function (e) { cat = e.target.value; render(); });
+
+    page.querySelectorAll('[data-edit]').forEach(function (b) {
+      b.addEventListener('click', function () { openModal(b.dataset.edit); });
+    });
+  }
+
+  let editing = null;
+  function openModal(pid) {
+    editing = A.product(pid);
+    document.getElementById('mSub').textContent = editing.sku + ' · ' + CATS[editing.cat];
+    document.getElementById('mName').value = editing.name;
+    document.getElementById('mPrice').value = editing.price;
+    document.getElementById('mStock').value = editing.stock;
+    document.getElementById('mErr').classList.remove('on');
+    document.getElementById('modal').classList.add('on');
+    document.getElementById('mName').focus();
+  }
+  function closeModal() { document.getElementById('modal').classList.remove('on'); editing = null; }
+
+  document.addEventListener('click', function (e) {
+    if (e.target.id === 'mCancel' || e.target.id === 'modal') closeModal();
+    if (e.target.id === 'mSave' && editing) {
+      const name = document.getElementById('mName').value.trim();
+      const price = Number(document.getElementById('mPrice').value);
+      const stock = Number(document.getElementById('mStock').value);
+      const err = document.getElementById('mErr');
+      if (!name || !(price > 0) || !(stock >= 0)) { err.classList.add('on'); return; }
+      const patch = { name: name };
+      if (canPrice) patch.price = price;
+      if (canStock) patch.stock = stock;
+      A.updateProduct(editing.id, patch);
+      closeModal();
+      A.toast('تم حفظ تعديل ' + name);
+      render();
+    }
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>
