@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>تفاصيل الطلب — لوحة تحكم نُول</title>
+<link rel="icon" href="https://bluener-dotcom.github.io/nool-store/assets/img/favicon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=El+Messiri:wght@500;600;700&family=IBM+Plex+Sans+Arabic:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/app.css">
+</head>
+<body>
+<script src="assets/js/data.js"></script>
+<script src="assets/js/app.js"></script>
+<script>
+(function () {
+  const N = window.NOOL, A = window.ADMIN;
+  if (!A.guard()) return;
+
+  const id = new URLSearchParams(location.search).get('id') || '';
+  const o = A.order(id);
+  A.shell('orders', 'طلب ' + (o ? o.id : '—'), o ? (N.dateAr(o.date) + ' — ' + N.timeAr(o.date)) : 'الطلب غير موجود');
+
+  const page = document.getElementById('page');
+
+  if (!o) {
+    page.innerHTML = '<div class="card"><div class="empty">' +
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="9"/><path d="M12 8v5"/><path d="M12 16h.01"/></svg>' +
+      '<b>لم نجد هذا الطلب</b><p>ربما تغيّر الرقم. ارجع إلى قائمة الطلبات.</p>' +
+      '<a class="btn btn--ghost btn--sm" href="orders.html" style="margin-top:14px">كل الطلبات</a></div></div>';
+    return;
+  }
+
+  const showMoney = A.can('money');
+  const st = A.STATUS[o.status];
+  const steps = ['new', 'processing', 'shipped', 'delivered'];
+  const reached = steps.indexOf(o.status);
+  const cust = N.CUSTOMERS.filter(function (c) { return c.id === o.customerId; })[0] || { orders: 0, spent: 0, since: '' };
+
+  function render() {
+    const cur = A.order(id);
+    const stt = A.STATUS[cur.status];
+    const rch = steps.indexOf(cur.status);
+
+    page.innerHTML =
+      '<div class="page__head" style="margin-bottom:16px">' +
+        '<div><h2 class="num">' + cur.id + '</h2><p>' + N.dateAr(cur.date) + ' — ' + N.timeAr(cur.date) + ' — ' + cur.payment + '</p></div>' +
+        '<div style="margin-inline-start:auto;display:flex;gap:8px;align-items:center">' +
+          '<span class="badge badge--' + stt.cls + '">' + stt.ar + '</span>' +
+          (A.can('edit-status')
+            ? '<select class="select" id="statusSel" style="min-width:150px">' +
+                Object.keys(A.STATUS).map(function (k) {
+                  return '<option value="' + k + '"' + (k === cur.status ? ' selected' : '') + '>' + A.STATUS[k].ar + '</option>';
+                }).join('') + '</select>'
+            : '') +
+          '<a class="btn btn--ghost btn--sm" href="orders.html">رجوع</a>' +
+        '</div>' +
+      '</div>' +
+
+      '<div class="grid grid--2" style="align-items:start">' +
+        '<div>' +
+          '<div class="card" style="margin-bottom:16px"><div class="card__head"><h3>القطع المطلوبة</h3></div>' +
+            '<div class="card__body" style="padding:0"><div class="table-wrap"><table class="tbl"><thead><tr>' +
+              '<th>المنتج</th><th>الخيار</th><th>الكمية</th>' + (showMoney ? '<th>السعر</th><th>الإجمالي</th>' : '') +
+            '</tr></thead><tbody>' +
+              cur.items.map(function (it) {
+                const p = A.product(it.productId) || { name: it.productId, img: 'bed-400.jpg', sku: '' };
+                return '<tr>' +
+                  '<td><div class="cell-prod"><img class="thumb" src="' + N.IMG + p.img + '" alt=""><div><b>' + p.name + '</b><span>' + p.sku + '</span></div></div></td>' +
+                  '<td class="small muted">' + it.variant + '</td>' +
+                  '<td class="num">' + it.qty + '</td>' +
+                  (showMoney ? '<td class="num">' + N.money(it.price) + '</td><td class="num">' + N.money(it.price * it.qty) + '</td>' : '') +
+                '</tr>';
+              }).join('') +
+            '</tbody></table></div></div>' +
+            (showMoney
+              ? '<div class="card__body" style="border-top:1px solid var(--line)">' +
+                  '<div class="total-line"><span>المجموع</span><span class="num">' + N.money(cur.subtotal) + '</span></div>' +
+                  '<div class="total-line"><span>الشحن</span><span class="num">' + (cur.shipping ? N.money(cur.shipping) : 'مجاني') + '</span></div>' +
+                  '<div class="total-line total-line--grand"><span>الإجمالي</span><span class="num">' + N.money(cur.total) + '</span></div>' +
+                '</div>'
+              : '') +
+          '</div>' +
+
+          '<div class="card"><div class="card__head"><h3>مسار الطلب</h3></div><div class="card__body">' +
+            '<ul class="timeline">' +
+              ['تم استلام الطلب', 'قيد التجهيز في المستودع', 'تم تسليمه لشركة الشحن', 'تم التسليم للعميل'].map(function (label, i) {
+                return '<li class="' + (i <= rch && cur.status !== 'cancelled' ? 'is-done' : '') + '"><b>' + label + '</b>' +
+                  '<span>' + (i <= rch && cur.status !== 'cancelled' ? N.dateAr(cur.date) : 'لم يبدأ') + '</span></li>';
+              }).join('') +
+            '</ul>' +
+            (cur.status === 'cancelled' || cur.status === 'returned'
+              ? '<p class="small" style="color:var(--danger);margin-top:8px">هذا الطلب ' + stt.ar + ' — لا يكتمل مساره.</p>'
+              : '') +
+          '</div></div>' +
+        '</div>' +
+
+        '<div>' +
+          '<div class="card" style="margin-bottom:16px"><div class="card__head"><h3>العميل</h3></div><div class="card__body">' +
+            '<div style="display:flex;gap:12px;align-items:center;margin-bottom:14px">' +
+              '<div class="avatar" style="width:44px;height:44px;background:var(--olive-soft);color:var(--olive);font-size:15px">' + cur.customer.slice(0, 2) + '</div>' +
+              '<div><b style="display:block">' + cur.customer + '</b><span class="small muted" dir="ltr">' + cur.phone + '</span></div>' +
+            '</div>' +
+            '<dl class="dl">' +
+              '<dt>العنوان</dt><dd>' + cur.address + '</dd>' +
+              '<dt>المحافظة</dt><dd>' + cur.gov + '</dd>' +
+              '<dt>طلبات سابقة</dt><dd class="num">' + N.num(cust.orders) + '</dd>' +
+              (showMoney ? '<dt>إجمالي مشترياته</dt><dd class="num">' + N.money(cust.spent) + '</dd>' : '') +
+              '<dt>عميل منذ</dt><dd>' + (cust.since ? new Date(cust.since).toLocaleDateString('ar-EG', { month: 'long', year: 'numeric' }) : '—') + '</dd>' +
+            '</dl>' +
+            '<a class="btn btn--ghost btn--sm" href="customers.html" style="margin-top:14px">ملف العميل</a>' +
+          '</div></div>' +
+
+          '<div class="card"><div class="card__head"><h3>ملاحظة داخلية</h3></div><div class="card__body">' +
+            '<textarea class="textarea" id="note" rows="3" placeholder="مثال: العميل طلب التأجيل لبعد العيد">' + (cur.note || '') + '</textarea>' +
+            '<button class="btn btn--primary btn--sm" id="saveNote" style="margin-top:10px">حفظ الملاحظة</button>' +
+          '</div></div>' +
+        '</div>' +
+      '</div>';
+
+    const sel = document.getElementById('statusSel');
+    if (sel) sel.addEventListener('change', function () {
+      A.setStatus(id, sel.value);
+      A.toast('تم تحديث الحالة إلى ' + A.STATUS[sel.value].ar);
+      render();
+    });
+
+    document.getElementById('saveNote').addEventListener('click', function () {
+      const v = document.getElementById('note').value;
+      A.state().orderStatus[id] = A.state().orderStatus[id] || cur.status;
+      A.state().notes = A.state().notes || {};
+      A.state().notes[id] = v;
+      A.save();
+      A.toast('تم حفظ الملاحظة');
+    });
+  }
+
+  render();
+})();
+</script>
+</body>
+</html>
