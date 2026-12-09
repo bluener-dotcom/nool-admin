@@ -392,7 +392,6 @@ table.tbl { font-size: 13.5px; }
     position: fixed; inset-block: 0; inset-inline-start: 0; width: 268px; height: 100vh;
     transform: translateX(105%); transition: transform .24s var(--ease); z-index: 50;
   }
-  html[dir="rtl"] .side { transform: translateX(-105%); }
   .side.is-open { transform: translateX(0); }
   .side__toggle { display: inline-grid; place-items: center; width: 38px; height: 38px; border: 1px solid var(--line-2); border-radius: 10px; background: #fff; }
   .auth { grid-template-columns: 1fr; }
