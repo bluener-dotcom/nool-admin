@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>العملاء — لوحة تحكم نُول</title>
+<link rel="icon" href="https://bluener-dotcom.github.io/nool-store/assets/img/favicon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=El+Messiri:wght@500;600;700&family=IBM+Plex+Sans+Arabic:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/app.css">
+</head>
+<body>
+<script src="assets/js/data.js"></script>
+<script src="assets/js/app.js"></script>
+<script>
+(function () {
+  const N = window.NOOL, A = window.ADMIN;
+  if (!A.guard()) return;
+  A.shell('customers', 'العملاء', 'من يشتري، ومن يعود للشراء مرة أخرى');
+
+  const page = document.getElementById('page');
+  const showMoney = A.can('money');
+  let q = '', selected = null;
+
+  function customerOrders(id) {
+    return A.orders().filter(function (o) { return o.customerId === id; });
+  }
+
+  function render() {
+    const orders = A.orders();
+    const rows = N.CUSTOMERS.map(function (c) {
+      const os = orders.filter(function (o) { return o.customerId === c.id; });
+      const spent = os.filter(function (o) { return o.status !== 'cancelled' && o.status !== 'returned'; })
+                      .reduce(function (a, o) { return a + o.total; }, 0);
+      const last = os.length ? os[0].date : null;
+      return { c: c, orders: os.length, spent: spent, last: last };
+    }).filter(function (r) {
+      if (!q) return true;
+      const n = q.trim().toLowerCase();
+      return (r.c.name + ' ' + r.c.phone + ' ' + r.c.gov).toLowerCase().indexOf(n) !== -1;
+    }).sort(function (a, b) { return b.spent - a.spent; });
+
+    const repeat = rows.filter(function (r) { return r.orders > 1; }).length;
+    const avgSpend = rows.length ? rows.reduce(function (a, r) { return a + r.spent; }, 0) / rows.length : 0;
+
+    page.innerHTML =
+      '<div class="grid grid--kpi" style="margin-bottom:16px">' +
+        '<div class="card kpi"><div class="kpi__label">عملاء مسجّلون</div><div class="kpi__value num">' + N.num(rows.length) + '</div><div class="kpi__delta muted">من بيانات الطلبات</div></div>' +
+        '<div class="card kpi"><div class="kpi__label">عملاء متكررون</div><div class="kpi__value num">' + N.num(repeat) + '</div><div class="kpi__delta up">أكثر من طلب واحد</div></div>' +
+        '<div class="card kpi"><div class="kpi__label">متوسط إنفاق العميل</div><div class="kpi__value num">' + (showMoney ? N.money(avgSpend) : '—') + '</div><div class="kpi__delta muted">إجمالي المشتريات ÷ العملاء</div></div>' +
+        '<div class="card kpi"><div class="kpi__label">أعلى محافظة</div><div class="kpi__value" style="font-size:22px">القاهرة</div><div class="kpi__delta muted">٤ عملاء من أصل ١٢</div></div>' +
+      '</div>' +
+
+      '<div class="toolbar"><label class="search" style="min-width:260px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/></svg>' +
+        '<input id="q" type="search" placeholder="ابحث بالاسم أو الموبايل" value="' + q.replace(/"/g, '&quot;') + '"></label>' +
+        '<div class="toolbar__spacer"></div><span class="small muted">مرتّبون حسب الإنفاق</span></div>' +
+
+      '<div class="grid grid--2" style="align-items:start">' +
+        '<div class="card"><div class="card__body" style="padding:0"><div class="table-wrap">' +
+          '<table class="tbl"><thead><tr><th>العميل</th><th>المحافظة</th><th>طلبات</th>' + (showMoney ? '<th>إجمالي</th>' : '') + '<th>آخر طلب</th></tr></thead><tbody>' +
+          rows.map(function (r) {
+            return '<tr data-cust="' + r.c.id + '" style="cursor:pointer"' + (selected === r.c.id ? ' class="is-sel"' : '') + '>' +
+              '<td><div class="cell-prod"><div class="avatar" style="width:34px;height:34px;font-size:12px;background:var(--olive-soft);color:var(--olive)">' + r.c.name.slice(0, 2) + '</div>' +
+                '<div><b>' + r.c.name + '</b><span dir="ltr">' + r.c.phone + '</span></div></div></td>' +
+              '<td>' + r.c.gov + '</td>' +
+              '<td class="num">' + N.num(r.orders) + '</td>' +
+              (showMoney ? '<td class="num nowrap">' + N.money(r.spent) + '</td>' : '') +
+              '<td class="nowrap">' + (r.last ? N.dateAr(r.last) : '—') + '</td>' +
+            '</tr>';
+          }).join('') +
+          '</tbody></table></div>' +
+          (rows.length ? '' : '<div class="empty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><b>لا عملاء مطابقون</b><p>امسح البحث لعرض الكل.</p></div>') +
+        '</div></div>' +
+
+        '<div class="card"><div class="card__head"><h3 id="panelTitle">' + (selected ? 'سجل العميل' : 'اختر عميلًا') + '</h3></div>' +
+          '<div class="card__body" id="panel">' + panelHtml() + '</div></div>' +
+      '</div>';
+
+    const qi = document.getElementById('q');
+    let t;
+    qi.addEventListener('input', function () { clearTimeout(t); t = setTimeout(function () { q = qi.value; render(); }, 200); });
+    page.querySelectorAll('[data-cust]').forEach(function (tr) {
+      tr.addEventListener('click', function () { selected = tr.dataset.cust; render(); });
+    });
+  }
+
+  function panelHtml() {
+    if (!selected) {
+      return '<p class="small muted">اضغط على أي عميل في القائمة لعرض طلباته وملفه.</p>';
+    }
+    const c = N.CUSTOMERS.filter(function (x) { return x.id === selected; })[0];
+    const os = customerOrders(selected);
+    const spent = os.filter(function (o) { return o.status !== 'cancelled' && o.status !== 'returned'; })
+                    .reduce(function (a, o) { return a + o.total; }, 0);
+    return '<div style="display:flex;gap:12px;align-items:center;margin-bottom:14px">' +
+        '<div class="avatar" style="width:46px;height:46px;background:var(--olive-soft);color:var(--olive);font-size:16px">' + c.name.slice(0, 2) + '</div>' +
+        '<div><b style="display:block;font-size:15px">' + c.name + '</b><span class="small muted" dir="ltr">' + c.phone + '</span></div>' +
+      '</div>' +
+      '<dl class="dl" style="margin-bottom:16px">' +
+        '<dt>المحافظة</dt><dd>' + c.gov + '</dd>' +
+        '<dt>عميل منذ</dt><dd>' + new Date(c.since).toLocaleDateString('ar-EG', { month: 'long', year: 'numeric' }) + '</dd>' +
+        '<dt>عدد الطلبات</dt><dd class="num">' + N.num(os.length) + '</dd>' +
+        (showMoney ? '<dt>إجمالي المشتريات</dt><dd class="num">' + N.money(spent) + '</dd>' : '') +
+      '</dl>' +
+      '<h4 class="small" style="font-weight:600;margin-bottom:8px">آخر الطلبات</h4>' +
+      (os.length
+        ? '<ul class="timeline">' + os.slice(0, 5).map(function (o) {
+            const st = A.STATUS[o.status];
+            return '<li class="is-done"><b><a href="order.html?id=' + encodeURIComponent(o.id) + '" style="color:var(--olive)">' + o.id + '</a> — ' +
+              (showMoney ? N.money(o.total) : o.items.length + ' قطعة') + '</b><span>' + N.dateAr(o.date) + ' · ' + st.ar + '</span></li>';
+          }).join('') + '</ul>'
+        : '<p class="small muted">لا طلبات مسجّلة.</p>');
+  }
+
+  render();
+})();
+</script>
+</body>
+</html>
