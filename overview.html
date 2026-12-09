@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>نظرة عامة — لوحة تحكم نُول</title>
+<link rel="icon" href="https://bluener-dotcom.github.io/nool-store/assets/img/favicon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=El+Messiri:wght@500;600;700&family=IBM+Plex+Sans+Arabic:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/app.css">
+</head>
+<body>
+<script src="assets/js/data.js"></script>
+<script src="assets/js/app.js"></script>
+<script>
+(function () {
+  const N = window.NOOL, A = window.ADMIN;
+  if (!A.guard()) return;
+  A.shell('overview', 'نظرة عامة', 'اليوم، الأربعاء ٩ ديسمبر ٢٠٢٦');
+
+  const page = document.getElementById('page');
+  const s = A.session();
+
+  function render() {
+    const m = A.metrics();
+    const last7 = m.days.slice(7).reduce((a, d) => a + d.value, 0);
+    const prev7 = m.days.slice(0, 7).reduce((a, d) => a + d.value, 0);
+    const delta = prev7 ? ((last7 - prev7) / prev7) * 100 : 0;
+    const todayCount = m.days[m.days.length - 1].count;
+    const showMoney = A.can('money');
+
+    const statusColors = {
+      new: '#3A5B7A', processing: '#B4772A', shipped: '#55654F',
+      delivered: '#3F6B4A', cancelled: '#B03A2E', returned: '#6B4A7A'
+    };
+
+    page.innerHTML =
+      '<div class="grid grid--kpi" style="margin-bottom:16px">' +
+        (showMoney
+          ? '<div class="card kpi"><div class="kpi__label">إيراد آخر ٧ أيام</div>' +
+            '<div class="kpi__value num">' + N.money(last7) + '</div>' +
+            '<div class="kpi__delta ' + (delta >= 0 ? 'up' : 'down') + '">' + (delta >= 0 ? '▲' : '▼') + ' ' +
+              Math.abs(delta).toFixed(1) + '٪ عن الأسبوع السابق</div>' +
+            '<div class="kpi__spark" id="sp1"></div></div>'
+          : '<div class="card kpi"><div class="kpi__label">الطلبات المسلّمة</div>' +
+            '<div class="kpi__value num">' + N.num(m.byStatus.delivered) + '</div>' +
+            '<div class="kpi__delta muted">الإيراد مخفي لصلاحيتك</div></div>') +
+        '<div class="card kpi"><div class="kpi__label">طلبات تحتاج إجراء</div>' +
+          '<div class="kpi__value num">' + N.num(m.pending) + '</div>' +
+          '<div class="kpi__delta muted">جديد وقيد التجهيز</div>' +
+          '<div class="kpi__spark" id="sp2"></div></div>' +
+        '<div class="card kpi"><div class="kpi__label">متوسط قيمة الطلب</div>' +
+          '<div class="kpi__value num">' + (showMoney ? N.money(m.aov) : '—') + '</div>' +
+          '<div class="kpi__delta muted">على ' + N.num(m.count) + ' طلبًا مسجّلًا</div>' +
+          '<div class="kpi__spark" id="sp3"></div></div>' +
+        '<div class="card kpi"><div class="kpi__label">منتجات بمخزون منخفض</div>' +
+          '<div class="kpi__value num" style="color:var(--danger)">' + N.num(m.low.length) + '</div>' +
+          '<div class="kpi__delta"><a href="inventory.html" style="color:var(--clay);font-weight:500">راجع المخزون ←</a></div>' +
+          '<div class="kpi__spark" id="sp4"></div></div>' +
+      '</div>' +
+
+      '<div class="grid grid--2" style="margin-bottom:16px">' +
+        '<div class="card"><div class="card__head"><h3>الإيراد اليومي — آخر ١٤ يومًا</h3>' +
+          '<span class="badge badge--ok" style="margin-inline-start:auto">' + (showMoney ? N.money(m.days.reduce((a, d) => a + d.value, 0)) : '') + '</span></div>' +
+          '<div class="card__body"><div id="areaChart"></div>' +
+          '<div class="legend"><span><i style="background:#3D4A3A"></i>إجمالي الطلبات المسجّلة</span>' +
+          '<span class="muted">اليوم: ' + N.num(todayCount) + ' طلب</span></div></div></div>' +
+
+        '<div class="card"><div class="card__head"><h3>الطلبات حسب الحالة</h3></div>' +
+          '<div class="card__body" style="display:flex;gap:18px;align-items:center;flex-wrap:wrap">' +
+            '<div id="donut"></div>' +
+            '<div style="flex:1;min-width:150px">' +
+              Object.keys(A.STATUS).map(function (k) {
+                return '<div class="bar-label"><span><i style="display:inline-block;width:8px;height:8px;border-radius:2px;background:' + statusColors[k] + ';margin-inline-end:6px"></i>' + A.STATUS[k].ar + '</span><b class="num">' + N.num(m.byStatus[k]) + '</b></div>';
+              }).join('') +
+            '</div>' +
+          '</div></div>' +
+      '</div>' +
+
+      '<div class="grid grid--2" style="margin-bottom:16px">' +
+        '<div class="card"><div class="card__head"><h3>أحدث الطلبات</h3>' +
+          '<a class="btn btn--ghost btn--sm" href="orders.html" style="margin-inline-start:auto">كل الطلبات</a></div>' +
+          '<div class="card__body" style="padding:0">' +
+            '<div class="table-wrap"><table class="tbl"><thead><tr>' +
+              '<th>رقم الطلب</th><th>العميل</th><th>الإجمالي</th><th>الحالة</th><th></th>' +
+            '</tr></thead><tbody>' +
+              m.orders.slice(0, 6).map(function (o) {
+                const st = A.STATUS[o.status];
+                return '<tr>' +
+                  '<td class="num"><a href="order.html?id=' + encodeURIComponent(o.id) + '">' + o.id + '</a></td>' +
+                  '<td>' + o.customer + '<div class="tiny muted">' + o.gov + '</div></td>' +
+                  '<td class="num">' + (showMoney ? N.money(o.total) : '—') + '</td>' +
+                  '<td><span class="badge badge--' + st.cls + '">' + st.ar + '</span></td>' +
+                  '<td style="width:150px">' +
+                    (A.can('edit-status')
+                      ? '<select class="select" data-order="' + o.id + '" style="padding:5px 9px;font-size:12.5px">' +
+                          Object.keys(A.STATUS).map(function (k) {
+                            return '<option value="' + k + '"' + (k === o.status ? ' selected' : '') + '>' + A.STATUS[k].ar + '</option>';
+                          }).join('') + '</select>'
+                      : '<a class="small" href="order.html?id=' + encodeURIComponent(o.id) + '" style="color:var(--olive)">تفاصيل</a>') +
+                  '</td></tr>';
+              }).join('') +
+            '</tbody></table></div></div></div>' +
+
+        '<div class="card"><div class="card__head"><h3>الأكثر بيعًا</h3></div><div class="card__body" id="best"></div></div>' +
+      '</div>' +
+
+      '<div class="grid grid--2">' +
+        '<div class="card"><div class="card__head"><h3>تنبيهات المخزون</h3>' +
+          '<a class="btn btn--ghost btn--sm" href="inventory.html" style="margin-inline-start:auto">إدارة المخزون</a></div>' +
+          '<div class="card__body" style="padding:0"><div class="table-wrap"><table class="tbl"><thead><tr>' +
+            '<th>المنتج</th><th>المتاح</th><th>الحالة</th></tr></thead><tbody>' +
+            m.low.slice(0, 5).map(function (p) {
+              const cls = p.stock <= 5 ? 'low' : 'mid';
+              const label = p.stock <= 5 ? 'نفاد قريب' : 'منخفض';
+              return '<tr><td><div class="cell-prod"><img class="thumb" src="' + N.IMG + p.img + '" alt=""><div><b>' + p.name + '</b><span>' + p.sku + '</span></div></div></td>' +
+                '<td class="num">' + N.num(p.stock) + '</td><td><span class="badge badge--' + cls + '">' + label + '</span></td></tr>';
+            }).join('') +
+          '</tbody></table></div></div></div>' +
+
+        '<div class="card"><div class="card__head"><h3>آخر ما حدث</h3></div><div class="card__body">' +
+          '<ul class="timeline">' +
+            (A.state().activity.length
+              ? A.state().activity.slice(0, 5).map(function (a) {
+                  return '<li class="is-done"><b>' + a.what + '</b><span>' + a.who + ' — ' + N.timeAr(a.ts) + '</span></li>';
+                }).join('')
+              : '<li class="is-done"><b>لا تغييرات بعد</b><span>جرّب تغيير حالة طلب أو تعديل سعر منتج وستظهر هنا.</span></li>') +
+          '</ul></div></div>' +
+      '</div>';
+
+    // الرسوم
+    A.areaChart(document.getElementById('areaChart'), m.days);
+    A.donut(document.getElementById('donut'), Object.keys(A.STATUS).map(function (k) {
+      return { label: A.STATUS[k].ar, value: m.byStatus[k], color: statusColors[k] };
+    }));
+    const sp = function (id, vals) { const el = document.getElementById(id); if (el) A.spark(el, vals); };
+    sp('sp1', m.days.map(function (d) { return d.value; }));
+    sp('sp2', m.days.map(function (d) { return d.count; }), '#A85C39');
+    sp('sp3', m.days.map(function (d) { return d.count ? d.value / d.count : 0; }), '#3A5B7A');
+    sp('sp4', m.low.map(function (p) { return p.stock; }), '#B03A2E');
+
+    // الأكثر بيعًا
+    const maxUnits = Math.max.apply(null, m.best.map(function (b) { return b.units; }).concat([1]));
+    document.getElementById('best').innerHTML = m.best.map(function (b) {
+      return '<div style="margin-bottom:12px">' +
+        '<div class="bar-label"><span>' + b.product.name + '</span><b class="num">' + N.num(b.units) + ' قطعة</b></div>' +
+        '<div class="bar-track"><div class="bar-fill" style="width:' + ((b.units / maxUnits) * 100).toFixed(0) + '%"></div></div>' +
+        '</div>';
+    }).join('') + '<p class="tiny muted" style="margin-top:6px">محسوب من الطلبات غير الملغاة.</p>';
+
+    // تغيير حالة الطلب من الجدول
+    page.querySelectorAll('select[data-order]').forEach(function (sel) {
+      sel.addEventListener('change', function () {
+        A.setStatus(sel.dataset.order, sel.value);
+        A.toast('تم تحديث حالة الطلب ' + sel.dataset.order);
+        render();
+      });
+    });
+  }
+
+  render();
+})();
+</script>
+</body>
+</html>
