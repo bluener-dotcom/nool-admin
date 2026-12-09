@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>الطلبات — لوحة تحكم نُول</title>
+<link rel="icon" href="https://bluener-dotcom.github.io/nool-store/assets/img/favicon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=El+Messiri:wght@500;600;700&family=IBM+Plex+Sans+Arabic:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/app.css">
+</head>
+<body>
+<script src="assets/js/data.js"></script>
+<script src="assets/js/app.js"></script>
+<script>
+(function () {
+  const N = window.NOOL, A = window.ADMIN;
+  if (!A.guard()) return;
+  A.shell('orders', 'الطلبات', 'كل طلبات المتجر، مع تحديث الحالة مباشرة');
+
+  const page = document.getElementById('page');
+  const params = new URLSearchParams(location.search);
+  let q = params.get('q') || '';
+  let status = params.get('status') || 'all';
+  let sort = params.get('sort') || 'newest';
+  const showMoney = A.can('money');
+
+  function render() {
+    const all = A.orders();
+    const counts = { all: all.length };
+    Object.keys(A.STATUS).forEach(function (k) { counts[k] = all.filter(function (o) { return o.status === k; }).length; });
+
+    let rows = all.filter(function (o) {
+      if (status !== 'all' && o.status !== status) return false;
+      if (!q) return true;
+      const needle = q.trim().toLowerCase();
+      return (o.id + ' ' + o.customer + ' ' + o.phone + ' ' + o.gov).toLowerCase().indexOf(needle) !== -1;
+    });
+    rows.sort(function (a, b) {
+      if (sort === 'newest') return new Date(b.date) - new Date(a.date);
+      if (sort === 'oldest') return new Date(a.date) - new Date(b.date);
+      if (sort === 'high') return b.total - a.total;
+      if (sort === 'low') return a.total - b.total;
+      return 0;
+    });
+
+    page.innerHTML =
+      '<div class="toolbar">' +
+        '<label class="search" style="min-width:260px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/></svg>' +
+          '<input id="q" type="search" placeholder="ابحث برقم الطلب أو العميل أو الموبايل" value="' + q.replace(/"/g, '&quot;') + '"></label>' +
+        '<select class="select" id="sort">' +
+          '<option value="newest"' + (sort === 'newest' ? ' selected' : '') + '>الأحدث أولًا</option>' +
+          '<option value="oldest"' + (sort === 'oldest' ? ' selected' : '') + '>الأقدم أولًا</option>' +
+          '<option value="high"' + (sort === 'high' ? ' selected' : '') + '>الأعلى قيمة</option>' +
+          '<option value="low"' + (sort === 'low' ? ' selected' : '') + '>الأقل قيمة</option>' +
+        '</select>' +
+        '<div class="toolbar__spacer"></div>' +
+        '<span class="small muted">' + N.num(rows.length) + ' من ' + N.num(all.length) + ' طلب</span>' +
+        '<button class="btn btn--ghost btn--sm" id="exportBtn" type="button">تصدير CSV</button>' +
+      '</div>' +
+
+      '<div class="toolbar" style="margin-top:-4px">' +
+        '<button class="chip ' + (status === 'all' ? 'is-on' : '') + '" data-status="all">الكل <b class="num">' + counts.all + '</b></button>' +
+        Object.keys(A.STATUS).map(function (k) {
+          return '<button class="chip ' + (status === k ? 'is-on' : '') + '" data-status="' + k + '">' + A.STATUS[k].ar + ' <b class="num">' + counts[k] + '</b></button>';
+        }).join('') +
+      '</div>' +
+
+      '<div class="card"><div class="card__body" style="padding:0">' +
+        (rows.length
+          ? '<div class="table-wrap"><table class="tbl"><thead><tr>' +
+              '<th>رقم الطلب</th><th>التاريخ</th><th>العميل</th><th>المحافظة</th><th>القطع</th>' +
+              (showMoney ? '<th>الإجمالي</th>' : '') +
+              '<th>الحالة</th><th></th>' +
+            '</tr></thead><tbody>' +
+            rows.map(function (o) {
+              const st = A.STATUS[o.status];
+              const pieces = o.items.reduce(function (a, it) { return a + it.qty; }, 0);
+              return '<tr>' +
+                '<td class="num nowrap"><a href="order.html?id=' + encodeURIComponent(o.id) + '">' + o.id + '</a></td>' +
+                '<td class="nowrap">' + N.dateAr(o.date) + '<div class="tiny muted">' + N.timeAr(o.date) + '</div></td>' +
+                '<td>' + o.customer + '<div class="tiny muted" dir="ltr" style="text-align:start">' + o.phone + '</div></td>' +
+                '<td>' + o.gov + '</td>' +
+                '<td class="num">' + pieces + '</td>' +
+                (showMoney ? '<td class="num nowrap">' + N.money(o.total) + '</td>' : '') +
+                '<td>' +
+                  (A.can('edit-status')
+                    ? '<select class="select" data-order="' + o.id + '" style="padding:5px 9px;font-size:12.5px;min-width:112px">' +
+                        Object.keys(A.STATUS).map(function (k) {
+                          return '<option value="' + k + '"' + (k === o.status ? ' selected' : '') + '>' + A.STATUS[k].ar + '</option>';
+                        }).join('') + '</select>'
+                    : '<span class="badge badge--' + st.cls + '">' + st.ar + '</span>') +
+                '</td>' +
+                '<td class="nowrap"><a class="btn btn--ghost btn--sm" href="order.html?id=' + encodeURIComponent(o.id) + '">تفاصيل</a></td>' +
+              '</tr>';
+            }).join('') +
+            '</tbody></table></div>'
+          : '<div class="empty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M6 2h9l5 5v15H6V2Z"/><path d="M9 13h7"/><path d="M9 17h5"/></svg>' +
+            '<b>لا توجد طلبات مطابقة</b><p>جرّب حالة أخرى أو امسح كلمة البحث.</p>' +
+            '<button class="btn btn--ghost btn--sm" style="margin-top:14px" id="clearFilters">مسح الفلاتر</button></div>') +
+      '</div></div>';
+
+    // ربط الأحداث
+    const qi = document.getElementById('q');
+    let t;
+    qi.addEventListener('input', function () {
+      clearTimeout(t);
+      t = setTimeout(function () { q = qi.value; render(); }, 220);
+    });
+    document.getElementById('sort').addEventListener('change', function (e) { sort = e.target.value; render(); });
+    page.querySelectorAll('[data-status]').forEach(function (b) {
+      b.addEventListener('click', function () { status = b.dataset.status; render(); });
+    });
+    const cf = document.getElementById('clearFilters');
+    if (cf) cf.addEventListener('click', function () { q = ''; status = 'all'; render(); });
+
+    page.querySelectorAll('select[data-order]').forEach(function (sel) {
+      sel.addEventListener('change', function () {
+        A.setStatus(sel.dataset.order, sel.value);
+        A.toast('تم تحديث ' + sel.dataset.order + ' إلى ' + A.STATUS[sel.value].ar);
+        render();
+      });
+    });
+
+    document.getElementById('exportBtn').addEventListener('click', function () {
+      const head = ['رقم الطلب', 'التاريخ', 'العميل', 'الموبايل', 'المحافظة', 'الإجمالي', 'الحالة'];
+      const body = rows.map(function (o) {
+        return [o.id, new Date(o.date).toISOString().slice(0, 10), o.customer, o.phone, o.gov, o.total, A.STATUS[o.status].ar].join(',');
+      });
+      const blob = new Blob(['\uFEFF' + head.join(',') + '\n' + body.join('\n')], { type: 'text/csv;charset=utf-8' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'nool-orders.csv';
+      a.click();
+      A.toast('تم تصدير ' + rows.length + ' طلبًا');
+    });
+  }
+
+  render();
+})();
+</script>
+</body>
+</html>
