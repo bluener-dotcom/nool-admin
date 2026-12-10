@@ -318,21 +318,12 @@
     '.brand-note__cta:hover{background:#33402F}' +
     '.brand-note__close{flex:none;width:30px;height:30px;border-radius:50%;border:1px solid #D3C7B4;background:transparent;color:#7A7065;font-size:17px;line-height:1;display:grid;place-items:center;cursor:pointer}' +
     '.brand-note__close:hover{border-color:#3D4A3A;color:#3D4A3A}' +
-    '@media(max-width:860px){.brand-note{margin:22px 16px 8px}.brand-note__inner{padding:12px 14px;gap:10px}.brand-note__cta{width:100%;justify-content:center}}' +
-    '.brand-note--auth{max-width:400px;width:100%;margin:0}' +
-    '.brand-note--auth .brand-note__inner{background:transparent;border:0;padding:0;gap:6px;justify-content:center}' +
-    '.brand-note--auth .brand-note__text{flex:0 1 auto;min-width:0;font-size:12px;line-height:1.6;color:#8A8378;text-align:center}' +
-    '.brand-note--auth .brand-note__text b{color:#6C655B;font-weight:600}' +
-    '.brand-note--auth .brand-note__cta{width:auto;background:transparent;color:#3D4A3A;padding:0;font-size:12px;font-weight:600;text-decoration:underline;text-underline-offset:3px}' +
-    '.brand-note--auth .brand-note__cta:hover{background:transparent;color:#22301F}' +
-    '.brand-note--auth .brand-note__close{width:22px;height:22px;border:0;font-size:15px;color:#B0A99C}';
+    '@media(max-width:860px){.brand-note{margin:22px 16px 8px}.brand-note__inner{padding:12px 14px;gap:10px}.brand-note__cta{width:100%;justify-content:center}}';
 
   function build() {
     try { if (sessionStorage.getItem(KEY) === '1') return; } catch (e) {}
-    if (document.querySelector('.brand-note')) return;
     var main = document.querySelector('.main');
-    var authForm = !main ? document.querySelector('.auth__form') : null;
-    if (!main && !authForm) return;
+    if (!main || document.querySelector('.brand-note')) return;
 
     var style = document.createElement('style');
     style.textContent = CSS;
@@ -347,14 +338,7 @@
       '<button class="brand-note__close" type="button" aria-label="إغلاق الملاحظة">&times;</button>' +
       '</div>';
 
-    if (main) {
-      main.appendChild(note);
-    } else {
-      authForm.style.flexDirection = 'column';
-      authForm.style.gap = '18px';
-      note.className = 'brand-note brand-note--auth';
-      authForm.appendChild(note);
-    }
+    main.appendChild(note);
 
     note.querySelector('.brand-note__close').addEventListener('click', function () {
       try { sessionStorage.setItem(KEY, '1'); } catch (e) {}
