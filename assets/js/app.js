@@ -305,3 +305,47 @@
     money: N.money, num: N.num, dateAr: N.dateAr, timeAr: N.timeAr, STATUS: N.STATUS
   };
 })();
+
+/* ---------- ملاحظة صغيرة أسفل المحتوى: كل شيء قابل للتغيير ---------- */
+(function () {
+  'use strict';
+  var KEY = 'nool-admin-note-dismissed';
+  var CSS = '.brand-note{max-width:900px;margin:30px 28px 8px}' +
+    '.brand-note__inner{display:flex;align-items:center;gap:16px;flex-wrap:wrap;background:#F5EEE2;border:1px solid #E6DCCC;border-radius:16px;padding:13px 18px}' +
+    '.brand-note__text{flex:1;min-width:240px;margin:0;font-size:13.5px;line-height:1.65;color:#4B433A}' +
+    '.brand-note__text b{font-weight:600;color:#221E19}' +
+    '.brand-note__cta{flex:none;display:inline-flex;align-items:center;gap:7px;background:#3D4A3A;color:#fff;border-radius:999px;padding:8px 16px;font-size:13px;font-weight:500;text-decoration:none}' +
+    '.brand-note__cta:hover{background:#33402F}' +
+    '.brand-note__close{flex:none;width:30px;height:30px;border-radius:50%;border:1px solid #D3C7B4;background:transparent;color:#7A7065;font-size:17px;line-height:1;display:grid;place-items:center;cursor:pointer}' +
+    '.brand-note__close:hover{border-color:#3D4A3A;color:#3D4A3A}' +
+    '@media(max-width:860px){.brand-note{margin:22px 16px 8px}.brand-note__inner{padding:12px 14px;gap:10px}.brand-note__cta{width:100%;justify-content:center}}';
+
+  function build() {
+    try { if (sessionStorage.getItem(KEY) === '1') return; } catch (e) {}
+    var main = document.querySelector('.main');
+    if (!main || document.querySelector('.brand-note')) return;
+
+    var style = document.createElement('style');
+    style.textContent = CSS;
+    document.head.appendChild(style);
+
+    var note = document.createElement('aside');
+    note.className = 'brand-note';
+    note.setAttribute('aria-label', 'ملاحظة عن هذه النسخة التجريبية');
+    note.innerHTML = '<div class="brand-note__inner">' +
+      '<p class="brand-note__text"><b>هذه نسخة تجريبية.</b> الألوان والاسم والشعار والمنتجات كلها قابلة للتغيير لتناسب علامتك التجارية.</p>' +
+      '<a class="brand-note__cta" href="https://bluener-dotcom.github.io/bluener-technologies/contact.html?project=nool-admin#project-form">اطلب نسخة باسمك</a>' +
+      '<button class="brand-note__close" type="button" aria-label="إغلاق الملاحظة">&times;</button>' +
+      '</div>';
+
+    main.appendChild(note);
+
+    note.querySelector('.brand-note__close').addEventListener('click', function () {
+      try { sessionStorage.setItem(KEY, '1'); } catch (e) {}
+      note.remove();
+    });
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', build);
+  else build();
+})();
