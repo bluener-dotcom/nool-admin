@@ -322,8 +322,10 @@
 
   function build() {
     try { if (sessionStorage.getItem(KEY) === '1') return; } catch (e) {}
+    if (document.querySelector('.brand-note')) return;
     var main = document.querySelector('.main');
-    if (!main || document.querySelector('.brand-note')) return;
+    var authForm = !main ? document.querySelector('.auth__form') : null;
+    if (!main && !authForm) return;
 
     var style = document.createElement('style');
     style.textContent = CSS;
@@ -338,7 +340,16 @@
       '<button class="brand-note__close" type="button" aria-label="إغلاق الملاحظة">&times;</button>' +
       '</div>';
 
-    main.appendChild(note);
+    if (main) {
+      main.appendChild(note);
+    } else {
+      authForm.style.flexDirection = 'column';
+      authForm.style.gap = '20px';
+      note.style.maxWidth = '400px';
+      note.style.width = '100%';
+      note.style.margin = '0';
+      authForm.appendChild(note);
+    }
 
     note.querySelector('.brand-note__close').addEventListener('click', function () {
       try { sessionStorage.setItem(KEY, '1'); } catch (e) {}
