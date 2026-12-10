@@ -401,3 +401,45 @@ table.tbl { font-size: 13.5px; }
   .grid--kpi { grid-template-columns: 1fr 1fr; gap: 12px; }
   .kpi__value { font-size: 22px; }
 }
+
+/* sample-data labels, attached to the figures themselves */
+.kpi__value::after {
+
+  content: "بيانات تجريبية";
+  display: inline-block;
+  margin-inline-start: 8px;
+  padding: 2px 8px;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  font-size: 10px;
+  line-height: 1.6;
+  font-weight: 600;
+  letter-spacing: .02em;
+  vertical-align: middle;
+  white-space: nowrap;
+  opacity: .7;
+}
+
+/* a chip at the figure itself */
+.sample-chip {
+  display: inline-block;
+  margin-inline-start: 8px;
+  padding: 2px 8px;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  font-size: 10px;
+  line-height: 1.6;
+  font-weight: 600;
+  vertical-align: middle;
+  white-space: nowrap;
+  opacity: .7;
+}
+
+/* the demo notice stays on screen at every scroll position */
+.demo-ribbon {
+  position: sticky;
+  top: 0;
+  z-index: 200;
+  box-shadow: 0 6px 18px -14px rgba(20, 24, 18, .5);
+}
+.side { top: var(--demo-h, 0px); }

@@ -172,7 +172,7 @@
   const BRAND_SVG = '<svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="11" fill="#F3EEE4"/><g stroke="#3D4A3A" stroke-width="1.6" stroke-linecap="round"><path d="M13 11v18"/><path d="M20 9v22"/><path d="M27 11v18"/><path d="M10 17h20"/><path d="M10 24h20"/></g></svg>';
 
   function ribbon() {
-    return '<div class="demo-ribbon">لوحة تحكم تجريبية ببيانات وهمية — عرض من تنفيذ <b>Bluener Technologies</b> لعلامة نُول الافتراضية</div>';
+    return '<div class="demo-ribbon">لوحة تحكم تجريبية ببيانات وهمية — عرض من تنفيذ <b>Bluener Technologies</b> لعلامة نُول الافتراضية. لا خادم ولا قاعدة بيانات: البيانات ثابتة، والدخول تجريبي.</div>';
   }
 
   function shell(active, title, subtitle) {
@@ -348,4 +348,43 @@
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', build);
   else build();
+})();
+
+/* ------------------------------------------------------------------
+   ملصق البيانات التجريبية عند الأرقام نفسها: شريحة على رأس كل بطاقة
+   تحمل جدول أرقام، فلا يظهر رقم في جدول بلا ملصق.
+   ------------------------------------------------------------------ */
+(function () {
+  var CHIP = '<span class="sample-chip">بيانات تجريبية</span>';
+  function tag() {
+    var heads = document.querySelectorAll('.card__head h3:not([data-smp])');
+    Array.prototype.forEach.call(heads, function (h) {
+      var card = h.closest('.card');
+      if (card && card.querySelector('table')) {
+        h.setAttribute('data-smp', '1');
+        h.insertAdjacentHTML('beforeend', ' ' + CHIP);
+      }
+    });
+  }
+  var timer;
+  function schedule() { clearTimeout(timer); timer = setTimeout(tag, 60); }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', schedule);
+  else schedule();
+  new MutationObserver(schedule).observe(document.body, { childList: true, subtree: true });
+})();
+
+/* ---------------------------------------------------------------
+   شريط التنبيه يبقى مثبتًا أثناء التمرير: نقيس ارتفاعه ليجلس
+   الترويسة تحته مباشرة بدل أن تختفي أو تتغطى.
+   --------------------------------------------------------------- */
+(function () {
+  function sync() {
+    var b = document.querySelector('.demo-bar, .demo-ribbon');
+    if (!b) return;
+    document.documentElement.style.setProperty('--demo-h', b.offsetHeight + 'px');
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', sync);
+  else sync();
+  window.addEventListener('load', sync);
+  window.addEventListener('resize', sync);
 })();
