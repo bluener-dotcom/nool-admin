@@ -342,8 +342,8 @@
     note.className = 'brand-note';
     note.setAttribute('aria-label', 'ملاحظة عن هذه النسخة التجريبية');
     note.innerHTML = '<div class="brand-note__inner">' +
-      '<p class="brand-note__text"><b>هذه نسخة تجريبية.</b> الألوان والاسم والشعار والمنتجات كلها قابلة للتغيير لتناسب علامتك التجارية.</p>' +
-      '<a class="brand-note__cta" href="https://bluener-dotcom.github.io/bluener-technologies/contact.html?project=nool-admin#project-form">اطلب نسخة باسمك</a>' +
+      '<p class="brand-note__text"><b>هذه نسخة تجريبية.</b> الألوان والاسم والشعار والمنتجات قابلة للتغيير لعلامتك، أو اطلب نموذجًا مختلفًا تمامًا من الصفر على ذوقك.</p>' +
+      '<a class="brand-note__cta" href="https://bluener-dotcom.github.io/bluener-technologies/contact.html?project=nool-admin#project-form">اطلب نموذجك</a>' +
       '<button class="brand-note__close" type="button" aria-label="إغلاق الملاحظة">&times;</button>' +
       '</div>';
 
